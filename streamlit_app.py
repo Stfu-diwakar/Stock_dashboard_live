@@ -1,8 +1,9 @@
-import streamlit as st
-import pandas as pd
-import yfinance as yf
-import plotly.graph_objects as go
 from datetime import datetime
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+import yfinance as yf
 
 st.set_page_config(
     page_title="MarketPulse | Stock Dashboard",
@@ -11,7 +12,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ---------- Theme ----------
 if "dark_mode" not in st.session_state:
     st.session_state.dark_mode = True
 
@@ -24,7 +24,8 @@ border = "rgba(148,163,184,.16)" if dark_mode else "#e2e8f0"
 accent = "#62d6a5"
 grid = "rgba(148,163,184,.12)" if dark_mode else "rgba(100,116,139,.14)"
 
-st.markdown(f"""
+st.markdown(
+    f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
 :root {{ color-scheme: {"dark" if dark_mode else "light"}; }}
@@ -59,14 +60,20 @@ div[data-testid="stMetricLabel"] p {{ color:{muted}; }}
 .stTabs [data-baseweb="tab"] {{ border-radius:10px; padding:9px 15px; }}
 footer {{ visibility:hidden; }}
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-# ---------- Data helpers ----------
+
 @st.cache_data(ttl=30, show_spinner=False)
 def load_stock(symbol: str, period: str, interval: str):
     frame = yf.download(
-        symbol, period=period, interval=interval,
-        auto_adjust=True, progress=False, threads=False
+        symbol,
+        period=period,
+        interval=interval,
+        auto_adjust=True,
+        progress=False,
+        threads=False,
     )
     if frame is None or frame.empty:
         return pd.DataFrame()
@@ -75,17 +82,26 @@ def load_stock(symbol: str, period: str, interval: str):
     frame = frame.loc[:, ~frame.columns.duplicated()].copy()
     return frame.dropna(subset=["Close"])
 
+
 def money(value):
     return f"${value:,.2f}"
 
-# ---------- Sidebar ----------
+
 with st.sidebar:
     st.markdown("## 📈 MarketPulse")
     st.caption("Your market, in focus.")
-    st.session_state.dark_mode = st.toggle("Dark appearance", value=st.session_state.dark_mode)
+    st.session_state.dark_mode = st.toggle(
+        "Dark appearance", value=st.session_state.dark_mode
+    )
     st.markdown("---")
     st.markdown("### Dashboard settings")
-    symbol = st.text_input("Stock symbol", value="AAPL", help="Examples: AAPL, MSFT, NVDA, TSLA").strip().upper()
+    symbol = (
+        st.text_input(
+            "Stock symbol", value="AAPL", help="Examples: AAPL, MSFT, NVDA, TSLA"
+        )
+        .strip()
+        .upper()
+    )
     period = st.selectbox("Time period", ["1d", "5d", "1mo"], index=1)
     interval_options = ["1m", "5m", "15m", "30m", "1h"]
     interval = st.selectbox("Chart interval", interval_options, index=1)
@@ -93,7 +109,7 @@ with st.sidebar:
     compare = st.multiselect(
         "Compare with",
         ["AAPL", "MSFT", "GOOG", "AMZN", "META", "NVDA", "TSLA"],
-        default=[]
+        default=[],
     )
     refresh = st.button("↻ Refresh market data", use_container_width=True)
     if refresh:
@@ -102,16 +118,20 @@ with st.sidebar:
     st.caption("Data source: Yahoo Finance")
     st.caption("Market data may be delayed and is provided for informational purposes.")
 
-# ---------- Header ----------
-st.markdown("""
+st.markdown(
+    """
 <div class="hero">
   <div class="eyebrow">MARKET INTELLIGENCE · LIVE TRACKING</div>
   <div class="hero-title">See the market with clarity.</div>
   <p class="hero-copy">Track price action, explore trends and compare stocks in one focused workspace.</p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-dashboard_tab, data_tab, about_tab = st.tabs(["📊  Overview", "🧾  Historical data", "ℹ️  About"])
+dashboard_tab, data_tab, about_tab = st.tabs(
+    ["📊  Overview", "🧾  Historical data", "ℹ️  About"]
+)
 
 with dashboard_tab:
     if not symbol:
@@ -121,17 +141,26 @@ with dashboard_tab:
             with st.spinner(f"Loading {symbol} market data..."):
                 data = load_stock(symbol, period, interval)
             if data.empty:
-                st.warning("No market data was returned. Check the ticker or choose a different period and interval.")
+                st.warning(
+                    "No market data was returned. Check the ticker or choose a different period and interval."
+                )
             else:
                 latest = float(data["Close"].iloc[-1])
                 previous = float(data["Close"].iloc[-2]) if len(data) > 1 else latest
                 change = latest - previous
                 pct = (change / previous * 100) if previous else 0
-                volume = int(data["Volume"].iloc[-1]) if "Volume" in data and pd.notna(data["Volume"].iloc[-1]) else 0
+                volume = (
+                    int(data["Volume"].iloc[-1])
+                    if "Volume" in data and pd.notna(data["Volume"].iloc[-1])
+                    else 0
+                )
                 high = float(data["High"].iloc[-1]) if "High" in data else latest
                 low = float(data["Low"].iloc[-1]) if "Low" in data else latest
 
-                st.markdown(f"### {symbol} <span class='section-note'>· Latest available session</span>", unsafe_allow_html=True)
+                st.markdown(
+                    f"### {symbol} <span class='section-note'>· Latest available session</span>",
+                    unsafe_allow_html=True,
+                )
                 m1, m2, m3, m4 = st.columns(4)
                 m1.metric("Latest price", money(latest), f"{pct:+.2f}%")
                 m2.metric("Price change", money(change), f"{change:+.2f}")
@@ -142,53 +171,92 @@ with dashboard_tab:
                 data["MA20"] = data["Close"].rolling(20).mean()
                 fig = go.Figure()
                 if chart_type == "Candlestick":
-                    fig.add_trace(go.Candlestick(
-                        x=data.index, open=data["Open"], high=data["High"],
-                        low=data["Low"], close=data["Close"], name=symbol,
-                        increasing_line_color="#22c58b", decreasing_line_color="#f16b75"
-                    ))
+                    fig.add_trace(
+                        go.Candlestick(
+                            x=data.index,
+                            open=data["Open"],
+                            high=data["High"],
+                            low=data["Low"],
+                            close=data["Close"],
+                            name=symbol,
+                            increasing_line_color="#22c58b",
+                            decreasing_line_color="#f16b75",
+                        )
+                    )
                 else:
-                    fig.add_trace(go.Scatter(
-                        x=data.index, y=data["Close"], mode="lines", name=symbol,
-                        line=dict(color="#36c995", width=2.6),
-                        fill="tozeroy", fillcolor="rgba(54,201,149,.08)"
-                    ))
-                fig.add_trace(go.Scatter(
-                    x=data.index, y=data["MA20"], mode="lines", name="20-period average",
-                    line=dict(color="#e7b85c", width=1.7, dash="dot")
-                ))
+                    fig.add_trace(
+                        go.Scatter(
+                            x=data.index,
+                            y=data["Close"],
+                            mode="lines",
+                            name=symbol,
+                            line=dict(color="#36c995", width=2.6),
+                            fill="tozeroy",
+                            fillcolor="rgba(54,201,149,.08)",
+                        )
+                    )
+                fig.add_trace(
+                    go.Scatter(
+                        x=data.index,
+                        y=data["MA20"],
+                        mode="lines",
+                        name="20-period average",
+                        line=dict(color="#e7b85c", width=1.7, dash="dot"),
+                    )
+                )
                 for other in compare:
                     if other == symbol:
                         continue
                     try:
                         other_data = load_stock(other, period, interval)
                         if not other_data.empty:
-                            fig.add_trace(go.Scatter(
-                                x=other_data.index, y=other_data["Close"],
-                                mode="lines", name=other, line=dict(width=1.8)
-                            ))
+                            fig.add_trace(
+                                go.Scatter(
+                                    x=other_data.index,
+                                    y=other_data["Close"],
+                                    mode="lines",
+                                    name=other,
+                                    line=dict(width=1.8),
+                                )
+                            )
                     except Exception:
                         continue
                 fig.update_layout(
                     template="plotly_dark" if dark_mode else "plotly_white",
-                    height=510, margin=dict(l=12, r=12, t=48, b=12),
-                    title=dict(text=f"{symbol} · Price movement", x=.02, font=dict(size=17)),
-                    paper_bgcolor=panel, plot_bgcolor=panel,
+                    height=510,
+                    margin=dict(l=12, r=12, t=48, b=12),
+                    title=dict(
+                        text=f"{symbol} · Price movement", x=0.02, font=dict(size=17)
+                    ),
+                    paper_bgcolor=panel,
+                    plot_bgcolor=panel,
                     font=dict(color=text, family="DM Sans"),
                     xaxis=dict(showgrid=False, rangeslider=dict(visible=False)),
                     yaxis=dict(title="Price (USD)", gridcolor=grid, zeroline=False),
                     legend=dict(orientation="h", y=1.08, x=1, xanchor="right"),
-                    hovermode="x unified"
+                    hovermode="x unified",
                 )
-                st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
-                st.caption(f"Showing {len(data):,} observations · Last updated {datetime.now().strftime('%d %b %Y, %H:%M:%S')}")
+                st.plotly_chart(
+                    fig, use_container_width=True, config={"displaylogo": False}
+                )
+                st.caption(
+                    f"Showing {len(data):,} observations · Last updated {datetime.now().strftime('%d %b %Y, %H:%M:%S')}"
+                )
                 st.markdown("#### Quick read")
                 q1, q2 = st.columns(2)
-                q1.markdown(f"<div class='about-card'><div class='metric-label'>20-period moving average</div><div class='metric-value'>{money(float(data['MA20'].iloc[-1])) if pd.notna(data['MA20'].iloc[-1]) else 'Not enough data'}</div><p class='section-note'>A simple trend reference based on recent closing prices.</p></div>", unsafe_allow_html=True)
-                q2.markdown(f"<div class='about-card'><div class='metric-label'>Selected range</div><div class='metric-value'>{period} / {interval}</div><p class='section-note'>Change the period and interval in the sidebar to explore another view.</p></div>", unsafe_allow_html=True)
+                q1.markdown(
+                    f"<div class='about-card'><div class='metric-label'>20-period moving average</div><div class='metric-value'>{money(float(data['MA20'].iloc[-1])) if pd.notna(data['MA20'].iloc[-1]) else 'Not enough data'}</div><p class='section-note'>A simple trend reference based on recent closing prices.</p></div>",
+                    unsafe_allow_html=True,
+                )
+                q2.markdown(
+                    f"<div class='about-card'><div class='metric-label'>Selected range</div><div class='metric-value'>{period} / {interval}</div><p class='section-note'>Change the period and interval in the sidebar to explore another view.</p></div>",
+                    unsafe_allow_html=True,
+                )
         except Exception as exc:
             st.error(f"Could not load market data: {exc}")
-            st.info("Check your internet connection and ticker symbol, then try refreshing.")
+            st.info(
+                "Check your internet connection and ticker symbol, then try refreshing."
+            )
 
 with data_tab:
     st.subheader("Historical market data")
@@ -198,9 +266,18 @@ with data_tab:
             if table.empty:
                 st.info("No historical data available for this selection.")
             else:
-                st.dataframe(table.sort_index(ascending=False), use_container_width=True, height=480)
+                st.dataframe(
+                    table.sort_index(ascending=False),
+                    use_container_width=True,
+                    height=480,
+                )
                 csv = table.to_csv().encode("utf-8")
-                st.download_button("⬇ Download CSV", csv, file_name=f"{symbol.lower()}_market_data.csv", mime="text/csv")
+                st.download_button(
+                    "⬇ Download CSV",
+                    csv,
+                    file_name=f"{symbol.lower()}_market_data.csv",
+                    mime="text/csv",
+                )
         except Exception as exc:
             st.error(f"Unable to load historical data: {exc}")
     else:
@@ -208,10 +285,13 @@ with data_tab:
 
 with about_tab:
     st.markdown("## About MarketPulse")
-    st.markdown("A compact stock-market exploration dashboard designed to make market data easier to inspect. It brings together price tracking, interactive charting and quick comparisons in a simple interface.")
+    st.markdown(
+        "A compact stock-market exploration dashboard designed to make market data easier to inspect. It brings together price tracking, interactive charting and quick comparisons in a simple interface."
+    )
     left, right = st.columns(2)
     with left:
-        st.markdown("""
+        st.markdown(
+            """
         <div class="about-card">
           <div class="eyebrow">THE PROJECT</div>
           <h3>What it does</h3>
@@ -224,9 +304,12 @@ with about_tab:
             <li>Choose a dark or light appearance.</li>
           </ul>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+            unsafe_allow_html=True,
+        )
     with right:
-        st.markdown("""
+        st.markdown(
+            """
         <div class="about-card">
           <div class="eyebrow">BUILT WITH</div>
           <h3>Technology stack</h3>
@@ -235,9 +318,12 @@ with about_tab:
           <span class="pill">Plotly</span>
           <p class="section-note">The app uses cached requests to reduce repeated data fetching. Quotes can be delayed, incomplete or unavailable depending on the data provider.</p>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+            unsafe_allow_html=True,
+        )
     st.markdown("### About the developer")
-    st.markdown("""
+    st.markdown(
+        """
     <div class="about-card">
       <h3>Diwakar Jha</h3>
       <p class="section-note">MCA (AI &amp; ML) Candidate · Chandigarh University</p>
@@ -246,7 +332,9 @@ with about_tab:
       <a href="https://www.linkedin.com/in/diwakar-jha-064130229/" target="_blank">LinkedIn</a> &nbsp;·&nbsp;
       <a href="https://dwkr.lovable.app/" target="_blank">Portfolio</a></p>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 st.markdown("---")
 st.markdown(
@@ -254,5 +342,5 @@ st.markdown(
     "Built by <a href='https://github.com/Stfu-diwakar' target='_blank'>DWKR</a>"
     " · Market data powered by Yahoo Finance · For educational purposes only"
     "</div>",
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
